@@ -1089,6 +1089,10 @@ static int erofsfsck_check_inode(erofs_nid_t pnid, erofs_nid_t nid)
 	if (ret && ret != -ECANCELED)
 		goto out;
 
+	/* Changing ownership can clear security.capability on extracted files. */
+	if (!ret && !S_ISDIR(inode.i_mode) && !erofs_is_packed_inode(&inode))
+		erofsfsck_set_attributes(&inode, fsckcfg.extract_path);
+
 	if (fsckcfg.check_decomp && fsckcfg.dump_xattrs) {
 		ret = erofsfsck_dump_xattrs(&inode);
 		if (ret)
@@ -1112,10 +1116,9 @@ static int erofsfsck_check_inode(erofs_nid_t pnid, erofs_nid_t nid)
 		fsckcfg.dirstack.dirs[fsckcfg.dirstack.top++] = pnid;
 		ret = erofs_iterate_dir(&ctx, true);
 		--fsckcfg.dirstack.top;
+		if (!ret && !erofs_is_packed_inode(&inode))
+			erofsfsck_set_attributes(&inode, fsckcfg.extract_path);
 	}
-
-	if (!ret && !erofs_is_packed_inode(&inode))
-		erofsfsck_set_attributes(&inode, fsckcfg.extract_path);
 
 	if (ret == -ECANCELED)
 		ret = 0;
